@@ -3,7 +3,7 @@
 **Every X bookmark, captured forever.** A Chrome extension and a small local app
 that screenshot a tweet the moment you, or a friend, bookmark it on X.
 
-**Website:** https://saphid.github.io/bookmark-snapper/ ·
+**Website:** https://saphid.app/bookmark-snapper/ ·
 **Download the extension:** [bookmark-snapper-extension.zip](https://github.com/saphid/bookmark-snapper/releases/latest/download/bookmark-snapper-extension.zip)
 
 ![The Bookmark Snapper gallery](docs/assets/app-light.jpg)
