@@ -1,0 +1,21 @@
+{
+  "name": "bookmark-snapper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.64.1"
+  },
+  "description": "Screenshots tweets the moment you or your friends bookmark them on X.",
+  "engines": {
+    "node": ">=22.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/saphid/bookmark-snapper.git"
+  }
+}

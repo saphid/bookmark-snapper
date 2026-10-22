@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bookmark Snapper</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d9bf0'/%3E%3Cpath d='M11 8h10a1 1 0 0 1 1 1v15l-6-4-6 4V9a1 1 0 0 1 1-1z' fill='white'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #f7f8fa; --surface: #fff; --surface-2: #f1f3f6; --border: #e4e7ec;
+    --text: #0f1419; --muted: #5b6672; --faint: #8b96a2;
+    --accent: #1d9bf0; --accent-ink: #fff; --accent-soft: #e8f5fe;
+    --ok: #00a36c; --warn: #d97706; --bad: #dc2626;
+    --shadow: 0 1px 2px rgba(16,24,40,.05), 0 4px 16px rgba(16,24,40,.06);
+    --radius: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0d10; --surface: #15181c; --surface-2: #1c2025; --border: #2a2f36;
+      --text: #e7e9ea; --muted: #9aa4ae; --faint: #6b7580;
+      --accent-soft: #10273a; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  button, input { font: inherit; color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+
+  /* header */
+  header { position: sticky; top: 0; z-index: 10; backdrop-filter: saturate(180%) blur(14px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid var(--border); }
+  header .wrap { display: flex; align-items: center; gap: 12px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; text-decoration: none; }
+  .brand svg { width: 28px; height: 28px; }
+  .spacer { flex: 1; }
+  .live { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(0,163,108,.5); animation: pulse 2.4s infinite; }
+  .dot.off { background: var(--bad); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(0,163,108,.45);} 70% { box-shadow: 0 0 0 8px rgba(0,163,108,0);} 100% { box-shadow: 0 0 0 0 rgba(0,163,108,0);} }
+
+  /* hero */
+  .hero { padding: 64px 0 28px; text-align: center; }
+  .hero.compact { padding: 36px 0 12px; }
+  .eyebrow { display: inline-flex; gap: 8px; align-items: center; padding: 4px 12px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 600; }
+  h1 { font-size: clamp(32px, 5.2vw, 54px); line-height: 1.06; letter-spacing: -.035em; margin: 18px auto 14px; max-width: 14ch; }
+  .hero.compact h1 { font-size: clamp(26px, 3.4vw, 34px); max-width: none; margin: 14px 0 6px; }
+  .lede { color: var(--muted); font-size: 18px; max-width: 54ch; margin: 0 auto; }
+  .hero.compact .lede { font-size: 16px; }
+
+  /* capture bar */
+  .capture { margin: 30px auto 0; max-width: 720px; display: flex; gap: 8px; padding: 8px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 999px; box-shadow: var(--shadow); }
+  .capture:focus-within { border-color: var(--accent); }
+  .capture input { border: 0; background: transparent; outline: none; min-width: 0; }
+  .capture .link { flex: 1; padding: 10px 6px 10px 16px; }
+  .capture .who { width: 130px; padding: 10px 12px; border-left: 1px solid var(--border); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer;
+    border-radius: 999px; padding: 10px 20px; font-weight: 650; text-decoration: none; white-space: nowrap;
+    transition: transform .08s ease, background .15s ease, opacity .15s; }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { background: #1a8cd8; }
+  .btn.ghost { background: var(--surface-2); }
+  .btn.ghost:hover { background: var(--border); }
+  .btn.sm { padding: 6px 12px; font-size: 13px; }
+  .btn[disabled] { opacity: .55; cursor: default; }
+  .hint { text-align: center; color: var(--faint); font-size: 13px; margin-top: 10px; }
+
+  /* setup */
+  section { margin: 36px 0; }
+  .section-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  h2 { font-size: 20px; letter-spacing: -.02em; margin: 0; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: step; }
+  .step { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; }
+  .step .n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px;
+    background: var(--accent-soft); color: var(--accent); }
+  .step h3 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+  .step p { margin: 0; color: var(--muted); font-size: 14px; }
+  .step .actions { margin-top: auto; padding-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .copy { display: flex; align-items: center; gap: 6px; background: var(--surface-2); border-radius: 10px; padding: 6px 6px 6px 12px;
+    font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; }
+  .copy code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ol.mini { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+  ol.mini b { color: var(--text); font-weight: 600; }
+  details.setup > summary { list-style: none; cursor: pointer; }
+  details.setup > summary::-webkit-details-marker { display: none; }
+  details.setup > summary .chev { transition: transform .2s; display: inline-block; }
+  details.setup[open] > summary .chev { transform: rotate(90deg); }
+  details.setup .steps { margin-top: 14px; }
+
+  /* toolbar */
+  .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--surface);
+    border-radius: 999px; padding: 5px 12px 5px 6px; cursor: pointer; font-size: 14px; }
+  .chip.all { padding-left: 12px; }
+  .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .chip .count { color: var(--faint); font-variant-numeric: tabular-nums; }
+  .chip[aria-pressed="true"] .count { color: inherit; opacity: .7; }
+  .avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+
+  /* grid */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; align-items: start; }
+  .card { background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); animation: rise .35s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .shot { display: block; width: 100%; background: #fff; cursor: zoom-in; border: 0; padding: 0; }
+  .shot img { display: block; width: 100%; height: auto; }
+  .meta { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--border); }
+  .meta .who { font-weight: 600; font-size: 14px; }
+  .meta .when { color: var(--faint); font-size: 13px; }
+  .meta .grow { flex: 1; min-width: 0; line-height: 1.25; }
+  .icon-btn { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); text-decoration: none; }
+  .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+  .icon-btn svg { width: 18px; height: 18px; }
+  .placeholder { padding: 28px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+  .skeleton { height: 160px; margin-bottom: 12px; border-radius: 12px;
+    background: linear-gradient(90deg, var(--surface-2) 0%, var(--border) 50%, var(--surface-2) 100%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .failed { color: var(--bad); font-weight: 600; margin-bottom: 4px; }
+
+  .empty { text-align: center; padding: 56px 20px; border: 1.5px dashed var(--border); border-radius: var(--radius); color: var(--muted); }
+  .empty svg { width: 56px; height: 56px; color: var(--faint); }
+  .empty h3 { color: var(--text); margin: 10px 0 4px; }
+
+  /* lightbox */
+  .lightbox { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; border: 0; background: rgba(0,0,0,.82); align-items: center; justify-content: center; padding: 40px; }
+  .lightbox[open] { display: flex; animation: fade .15s ease; }
+  .lightbox::backdrop { background: transparent; }
+  @keyframes fade { from { opacity: 0; } }
+  .lightbox img { max-width: min(680px, 100%); max-height: 100%; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.5); background: #fff; }
+  .lb-btn { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 0;
+    background: rgba(255,255,255,.14); color: #fff; font-size: 22px; cursor: pointer; }
+  .lb-btn:hover { background: rgba(255,255,255,.26); }
+  .lb-prev { left: 20px; } .lb-next { right: 20px; }
+  .lb-close { top: 20px; right: 20px; transform: none; }
+  .lb-caption { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0,0,0,.55); color: rgba(255,255,255,.9); font-size: 14px; white-space: nowrap; }
+
+  /* token gate + toast */
+  .gate { max-width: 420px; margin: 80px auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; box-shadow: var(--shadow); text-align: center; }
+  .gate input { width: 100%; margin: 14px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; z-index: 60;
+    background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-size: 14px; font-weight: 550;
+    transition: all .25s ease; pointer-events: none; box-shadow: var(--shadow); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  footer { color: var(--faint); font-size: 13px; text-align: center; padding: 30px 24px 50px; }
+  details.setup > summary { flex-wrap: wrap; row-gap: 4px; }
+
+  @media (max-width: 820px) {
+    .steps { grid-template-columns: 1fr; }
+    .hero { padding-top: 40px; }
+    .capture { border-radius: 20px; flex-wrap: wrap; }
+    .capture .link { flex-basis: 100%; }
+    .capture .who { flex: 1; border-left: 0; border-top: 1px solid var(--border); }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1d9bf0"/><path d="M11 8h10a1 1 0 0 1 1 1v15l-6-4-6 4V9a1 1 0 0 1 1-1z" fill="#fff"/><circle cx="16" cy="14" r="2.6" fill="#1d9bf0"/></svg>
+      Bookmark Snapper
+    </a>
+    <div class="spacer"></div>
+    <div class="live" id="live"><span class="dot"></span><span id="liveText">Live</span></div>
+  </div>
+</header>
+
+<main class="wrap" id="app">
+  <div class="hero" id="hero">
+    <span class="eyebrow">📸 Saved the moment you bookmark</span>
+    <h1>Every bookmark, captured forever.</h1>
+    <p class="lede">Tweets get edited, deleted and locked. Snapper takes a picture of everything you and your friends bookmark on X, so it's always there when you come back.</p>
+
+    <form class="capture" id="captureForm" autocomplete="off">
+      <input class="link" id="linkInput" type="url" inputmode="url" placeholder="Paste a tweet link to capture it now" aria-label="Tweet link" required />
+      <input class="who" id="whoInput" placeholder="Your name" aria-label="Your name" maxlength="60" />
+      <button class="btn primary" id="captureBtn" type="submit">Capture</button>
+    </form>
+    <div class="hint">Works for bookmarks from your phone too: copy the tweet link and paste it here.</div>
+  </div>
+
+  <section id="setupSection">
+    <details class="setup" id="setup" open>
+      <summary class="section-head">
+        <h2><span class="chev">›</span> Capture automatically in 3 steps</h2>
+        <span class="sub">Each person who wants their bookmarks tracked does this once, in desktop Chrome.</span>
+      </summary>
+      <div class="steps">
+        <div class="step">
+          <div class="n">1</div>
+          <h3>Download the extension</h3>
+          <p>A tiny Chrome extension that notices when you tap Bookmark on x.com.</p>
+          <div class="actions"><a class="btn primary sm" href="/extension.zip" download>Download extension</a></div>
+        </div>
+        <div class="step">
+          <div class="n">2</div>
+          <h3>Add it to Chrome</h3>
+          <ol class="mini">
+            <li><b>Unzip</b> the download</li>
+            <li>Open the address below and turn on <b>Developer mode</b></li>
+            <li>Click <b>Load unpacked</b> and choose the folder</li>
+          </ol>
+          <div class="copy"><code>chrome://extensions</code><button class="btn ghost sm" data-copy="chrome://extensions">Copy</button></div>
+        </div>
+        <div class="step">
+          <div class="n">3</div>
+          <h3>Tell it who you are</h3>
+          <p>Open the extension's <b>Options</b>, enter your name, and paste this server address<span id="tokenNote" hidden> and the access token you were given</span>:</p>
+          <div class="copy"><code id="serverUrl"></code><button class="btn ghost sm" id="copyServer">Copy</button></div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <section id="gallerySection">
+    <div class="section-head">
+      <h2 id="galleryTitle">Captured bookmarks</h2>
+      <span class="sub" id="gallerySub"></span>
+    </div>
+    <div class="toolbar" id="toolbar" role="group" aria-label="Filter by person"></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>
+      <h3>Nothing captured yet</h3>
+      <div>Bookmark a tweet with the extension installed, or paste a link above. It shows up here in seconds.</div>
+    </div>
+  </section>
+</main>
+
+<div class="gate" id="gate" hidden>
+  <h2>This Snapper is private</h2>
+  <p class="sub">Enter the access token you were given.</p>
+  <form id="gateForm"><input id="gateInput" type="password" placeholder="Access token" aria-label="Access token" required /><button class="btn primary" type="submit">Open</button></form>
+</div>
+
+<dialog class="lightbox" id="lightbox" aria-label="Screenshot viewer">
+  <button class="lb-btn lb-close" id="lbClose" aria-label="Close">✕</button>
+  <button class="lb-btn lb-prev" id="lbPrev" aria-label="Previous">‹</button>
+  <img id="lbImg" alt="" />
+  <button class="lb-btn lb-next" id="lbNext" aria-label="Next">›</button>
+  <div class="lb-caption" id="lbCaption"></div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<footer>Bookmark Snapper runs on your own computer. Screenshots are saved locally and never leave it.</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { items: [], sig: '', filter: null, visible: [], lbKey: null, online: true, lastOk: 0 };
+
+const ICON_X = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.2 2.3h3.4l-7.4 8.4 8.7 11.5h-6.8l-5.3-7-6.1 7H1.3l7.9-9L.8 2.3h7l4.8 6.4 5.6-6.4zm-1.2 17.9h1.9L7.1 4.2H5.1l11.9 16z"/></svg>';
+const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>';
+
+const PALETTE = ['#1d9bf0', '#7c3aed', '#f97316', '#059669', '#e11d48', '#0891b2', '#ca8a04', '#db2777', '#4f46e5', '#65a30d'];
+function hue(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+function avatar(name) {
+  const el = document.createElement('span');
+  el.className = 'avatar';
+  el.style.background = PALETTE[hue(name) % PALETTE.length];
+  el.textContent = (name.trim()[0] || '?').toUpperCase();
+  return el;
+}
+function ago(iso) {
+  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+  if (s < 45) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} hr ago`;
+  if (s < 604800) { const d = Math.round(s / 86400); return d === 1 ? 'yesterday' : `${d} days ago`; }
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600);
+}
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); } catch { const r = document.createRange(); r.selectNode(btn.previousElementSibling); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand('copy'); }
+  const old = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(() => (btn.textContent = old), 1500);
+}
+
+// ---------- data ----------
+async function load() {
+  let res;
+  try { res = await fetch('/api/bookmarks', { cache: 'no-store' }); }
+  catch { return setOnline(false); }
+  if (res.status === 401) return showGate();
+  if (!res.ok) return setOnline(false);
+  const items = await res.json();
+  setOnline(true);
+  const sig = JSON.stringify(items);
+  if (sig !== state.sig) { state.sig = sig; state.items = items; render(); }
+  else updateTimes();
+}
+function setOnline(ok) {
+  state.online = ok; if (ok) state.lastOk = Date.now();
+  $('live').querySelector('.dot').classList.toggle('off', !ok);
+  $('liveText').textContent = ok ? 'Live' : 'Server offline';
+}
+
+// ---------- render ----------
+function render() {
+  const items = state.items;
+  const people = new Map();
+  for (const i of items) people.set(i.user, (people.get(i.user) || 0) + 1);
+  if (state.filter !== null && !people.has(state.filter)) state.filter = null;
+
+  const has = items.length > 0;
+  $('hero').classList.toggle('compact', has);
+  if (has && !render.collapsedOnce) { $('setup').open = false; render.collapsedOnce = true; }
+  $('gallerySub').textContent = has ? `${items.length} from ${people.size} ${people.size === 1 ? 'person' : 'people'}` : '';
+
+  const tb = $('toolbar'); tb.replaceChildren();
+  tb.hidden = people.size < 2;
+  const chip = (key, label, count, name) => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (name ? '' : ' all');
+    b.setAttribute('aria-pressed', String(state.filter === key));
+    if (name) b.append(avatar(name));
+    b.append(label);
+    const c = document.createElement('span'); c.className = 'count'; c.textContent = count; b.append(c);
+    b.onclick = () => { state.filter = key; render(); };
+    tb.append(b);
+  };
+  chip(null, 'Everyone', items.length);
+  for (const [name, n] of [...people].sort((a, b) => b[1] - a[1])) chip(name, name, n, name);
+
+  state.visible = items.filter((i) => state.filter === null || i.user === state.filter);
+  const grid = $('grid'); grid.replaceChildren();
+  $('empty').hidden = has;
+  for (const i of state.visible) grid.append(card(i));
+  if ($('lightbox').open) showLb();
+}
+
+function card(i) {
+  const el = document.createElement('article'); el.className = 'card';
+  if (i.status === 'done' && i.shot) {
+    const b = document.createElement('button'); b.className = 'shot'; b.setAttribute('aria-label', `View screenshot bookmarked by ${i.user}`);
+    const img = document.createElement('img'); img.loading = 'lazy'; img.alt = `Tweet bookmarked by ${i.user}`; img.src = `/shots/${encodeURIComponent(i.shot)}`;
+    b.dataset.key = i.key; b.append(img); b.onclick = () => openLightbox(i.key); el.append(b);
+  } else {
+    const p = document.createElement('div'); p.className = 'placeholder';
+    if (i.status === 'failed') {
+      p.innerHTML = '<div class="failed">Couldn’t capture this one</div><div>The tweet may be deleted, protected, or age-restricted.</div>';
+      const r = document.createElement('button'); r.className = 'btn ghost sm'; r.style.marginTop = '12px'; r.textContent = 'Try again';
+      r.onclick = async () => { r.disabled = true; if (!(await submit(i.tweetId, i.url, i.user))) r.disabled = false; };
+      p.append(r);
+    } else {
+      p.innerHTML = '<div class="skeleton"></div>Capturing…';
+    }
+    el.append(p);
+  }
+  const m = document.createElement('div'); m.className = 'meta';
+  m.append(avatar(i.user));
+  const g = document.createElement('div'); g.className = 'grow';
+  const w = document.createElement('div'); w.className = 'who'; w.textContent = i.user;
+  const t = document.createElement('div'); t.className = 'when'; t.dataset.at = i.at; t.title = new Date(i.at).toLocaleString(); t.textContent = `Bookmarked ${ago(i.at)}`;
+  g.append(w, t); m.append(g);
+  if (i.shot) {
+    const d = document.createElement('a'); d.className = 'icon-btn'; d.href = `/shots/${encodeURIComponent(i.shot)}`; d.download = `tweet-${i.tweetId}.png`; d.title = 'Download screenshot'; d.innerHTML = ICON_DL; m.append(d);
+  }
+  const x = document.createElement('a'); x.className = 'icon-btn'; x.href = i.url; x.target = '_blank'; x.rel = 'noopener'; x.title = 'Open on X'; x.innerHTML = ICON_X; m.append(x);
+  el.append(m);
+  return el;
+}
+function updateTimes() {
+  for (const t of document.querySelectorAll('.when[data-at]')) t.textContent = `Bookmarked ${ago(t.dataset.at)}`;
+}
+
+// ---------- capture by link ----------
+function parseTweet(text) {
+  const m = String(text).trim().match(/^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/(\w+)\/status(?:es)?\/(\d+)/i);
+  return m && { tweetId: m[2], url: `https://x.com/${m[1]}/status/${m[2]}` };
+}
+async function submit(tweetId, url, user) {
+  let res;
+  try {
+    res = await fetch('/api/bookmark', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tweetId, url, user }) });
+  } catch {
+    toast('Can\u2019t reach the server. Is it running?'); return false;
+  }
+  if (res.status === 401) { showGate(); return false; }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) { toast(body.error || 'Something went wrong'); return false; }
+  toast(body.duplicate ? 'Already captured' : 'Capturing… it’ll appear in a few seconds');
+  load();
+  return true;
+}
+$('whoInput').value = localStorage.getItem('snapper:name') || '';
+$('captureForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const t = parseTweet($('linkInput').value);
+  if (!t) { toast('That doesn’t look like a tweet link'); $('linkInput').focus(); return; }
+  const user = $('whoInput').value.trim();
+  if (!user) { toast('Add your name so we know whose bookmark it is'); $('whoInput').focus(); return; }
+  localStorage.setItem('snapper:name', user);
+  $('captureBtn').disabled = true;
+  try { if (await submit(t.tweetId, t.url, user)) $('linkInput').value = ''; }
+  finally { $('captureBtn').disabled = false; }
+};
+// Paste a link anywhere on the page to drop it into the capture box.
+document.addEventListener('paste', (e) => {
+  if (e.target.closest('input')) return;
+  const text = e.clipboardData.getData('text');
+  if (parseTweet(text)) { $('linkInput').value = text.trim(); $('captureBtn').focus(); toast('Link pasted. Press Capture.'); }
+});
+
+// ---------- lightbox ----------
+// The viewer tracks the open screenshot by key, so polling can add or reorder
+// cards without changing what you're looking at.
+const lbShots = () => state.visible.filter((i) => i.shot);
+function openLightbox(key) {
+  state.lbKey = key;
+  showLb();
+  $('lightbox').showModal(); $('lbClose').focus();
+}
+function showLb() {
+  const shots = lbShots();
+  const idx = shots.findIndex((i) => i.key === state.lbKey);
+  if (idx < 0) return closeLb();
+  const i = shots[idx];
+  const src = `/shots/${encodeURIComponent(i.shot)}`;
+  if ($('lbImg').getAttribute('src') !== src) $('lbImg').src = src;
+  $('lbImg').alt = `Tweet bookmarked by ${i.user}`;
+  $('lbCaption').textContent = `${i.user} · ${new Date(i.at).toLocaleString()} · ${idx + 1} of ${shots.length}`;
+  $('lbPrev').hidden = idx === 0; $('lbNext').hidden = idx === shots.length - 1;
+  // Hiding the focused arrow button would drop focus out of the dialog.
+  if (document.activeElement?.hidden || document.activeElement === document.body) $('lbClose').focus();
+}
+function step(d) {
+  const shots = lbShots();
+  const next = shots[shots.findIndex((i) => i.key === state.lbKey) + d];
+  if (next) { state.lbKey = next.key; showLb(); }
+}
+function closeLb() { if ($('lightbox').open) $('lightbox').close(); }
+// Return focus to the card that opened the viewer (it may have been re-rendered).
+$('lightbox').addEventListener('close', () => {
+  const opener = [...document.querySelectorAll('.shot')].find((b) => b.dataset.key === state.lbKey);
+  opener?.focus();
+});
+$('lbClose').onclick = closeLb; $('lbPrev').onclick = () => step(-1); $('lbNext').onclick = () => step(1);
+$('lightbox').onclick = (e) => { if (e.target.id === 'lightbox') closeLb(); };
+document.addEventListener('keydown', (e) => {
+  if (!$('lightbox').open) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+
+// ---------- setup + gate ----------
+$('serverUrl').textContent = location.origin;
+$('copyServer').onclick = (e) => copy(location.origin, e.currentTarget);
+for (const b of document.querySelectorAll('[data-copy]')) b.onclick = () => copy(b.dataset.copy, b);
+function showGate() {
+  $('app').hidden = true; $('gate').hidden = false; $('live').hidden = true; $('gateInput').focus();
+  clearInterval(poll);
+}
+$('gateForm').onsubmit = (e) => { e.preventDefault(); location.href = '/?token=' + encodeURIComponent($('gateInput').value); };
+fetch('/api/info').then((r) => r.json()).then((i) => { $('tokenNote').hidden = !i.tokenRequired; }).catch(() => {});
+
+// Don't leave the access token sitting in the address bar.
+if (new URLSearchParams(location.search).has('token')) history.replaceState(null, '', '/');
+load();
+const poll = setInterval(load, 4000);
+</script>
+</body>
+</html>
