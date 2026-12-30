@@ -269,13 +269,14 @@ function avatar(name) {
   el.textContent = (name.trim()[0] || '?').toUpperCase();
   return el;
 }
+const calendarDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 function ago(iso) {
   const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
   if (s < 45) return 'just now';
   if (s < 3600) return `${Math.round(s / 60)} min ago`;
   if (s < 86400) return `${Math.round(s / 3600)} hr ago`;
   if (s < 604800) { const d = Math.round(s / 86400); return d === 1 ? 'yesterday' : `${d} days ago`; }
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return Number.isNaN(s) ? "Invalid Date" : calendarDate.format(new Date(iso));
 }
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -332,10 +333,35 @@ function render() {
   chip(null, 'Everyone', items.length);
   for (const [name, n] of [...people].sort((a, b) => b[1] - a[1])) chip(name, name, n, name);
 
+  const grid = $('grid');
+  const nodes = Array.from(grid.children);
+  const previous = new Map(state.visible.map((item, index) => [item.key, { item, node: nodes[index] }]));
   state.visible = items.filter((i) => state.filter === null || i.user === state.filter);
-  const grid = $('grid'); grid.replaceChildren();
+
   $('empty').hidden = has;
-  for (const i of state.visible) grid.append(card(i));
+  // Keep matching screenshots mounted. Rebuild failed cards to reset retry controls.
+  const visibleKeys = new Set(state.visible.map(i => i.key));
+  for (const [key, { node }] of previous) {
+    if (!visibleKeys.has(key)) node.remove();
+  }
+  let cursor = grid.firstElementChild;
+  for (const i of state.visible) {
+    const old = previous.get(i.key);
+    let node;
+    if (old && i.status === 'done' && i.shot && old.item.status === i.status && old.item.shot === i.shot &&
+        old.item.user === i.user && old.item.at === i.at && old.item.url === i.url && old.item.tweetId === i.tweetId) {
+      node = old.node;
+      const time = node.querySelector('.when');
+      const label = `Bookmarked ${ago(i.at)}`;
+      if (time.textContent !== label) time.textContent = label;
+    } else {
+      node = card(i);
+      if (old?.node === cursor) cursor = cursor.nextElementSibling;
+      old?.node.remove();
+    }
+    if (node === cursor) cursor = cursor.nextElementSibling;
+    else grid.insertBefore(node, cursor);
+  }
   if ($('lightbox').open) showLb();
 }
 
