@@ -7,6 +7,7 @@ function gallery(html) {
   let created = 0;
   class Element {
     children = [];
+    moves = 0;
     dataset = {};
     style = {};
     classList = { toggle() {} };
@@ -18,10 +19,11 @@ function gallery(html) {
     remove() {
       const list = this.parent.children;
       list.splice(this.index, 1);
+      this.parent = null;
       for (let j = this.index; j < list.length; j++) list[j].index = j;
     }
     insertBefore(node, cursor) {
-      if (node.parent) node.remove();
+      if (node.parent) { this.moves++; node.remove(); }
       node.parent = this;
       const pos = cursor ? cursor.index : this.children.length;
       this.children.splice(pos, 0, node);
@@ -43,7 +45,7 @@ function gallery(html) {
     querySelectorAll: () => elements.grid.children.map(c => c.querySelector('.when')),
   };
   const script = html.split('<script>')[1].split('// ---------- capture by link')[0];
-  const api = Function('document', 'fetch', script + '\nreturn { state, render, load }')(document, () => api.fetch());
+  const api = Function('document', 'fetch', script + '\nreturn { state, render, load, ago }')(document, () => api.fetch());
   return Object.assign(api, { elements, count: () => created });
 }
 
@@ -59,6 +61,26 @@ const draw = items => {
   app.render();
   return app.elements.grid.children;
 };
+const other = { ...a, user: 'other' };
+draw([other, b, c]);
+app.state.filter = 'test';
+draw([other, b, c]);
+assert.equal(app.elements.grid.moves, 0, 'filtering must leave surviving cards mounted');
+app.state.filter = null;
+draw([other, b, c]);
+assert.equal(app.elements.grid.moves, 0, 'prepending must leave surviving cards mounted');
+for (const field of ['user', 'at', 'url', 'tweetId']) {
+  const before = draw([a])[0];
+  const value = field === 'at' ? '2025-01-01T00:00:00Z' : 'different';
+  assert.notEqual(draw([{ ...a, [field]: value }])[0], before);
+}
+const label = draw([a])[0].querySelector('.when');
+label.textContent = 'stale';
+draw([a]);
+assert.equal(label.textContent, 'Bookmarked ' + new Date(a.at).toLocaleDateString(undefined, {
+  day: 'numeric', month: 'short', year: 'numeric',
+}));
+assert.equal(app.ago('invalid'), 'Invalid Date');
 const original = [...draw([a, b, c])];
 const changed = draw([c, { ...a, shot: 'new.png' }, b]);
 assert.deepEqual(changed.map(el => el.querySelector('.shot').dataset.key), ['2', '0', '1']);

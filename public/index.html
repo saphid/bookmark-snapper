@@ -340,11 +340,15 @@ function render() {
 
   $('empty').hidden = has;
   // Keep matching screenshots mounted. Rebuild failed cards to reset retry controls.
+  const visibleKeys = new Set(state.visible.map(i => i.key));
+  for (const [key, { node }] of previous) {
+    if (!visibleKeys.has(key)) node.remove();
+  }
   let cursor = grid.firstElementChild;
   for (const i of state.visible) {
     const old = previous.get(i.key);
     let node;
-    if (old && i.status === 'done' && old.item.status === i.status && old.item.shot === i.shot &&
+    if (old && i.status === 'done' && i.shot && old.item.status === i.status && old.item.shot === i.shot &&
         old.item.user === i.user && old.item.at === i.at && old.item.url === i.url && old.item.tweetId === i.tweetId) {
       node = old.node;
       const time = node.querySelector('.when');
@@ -357,11 +361,6 @@ function render() {
     }
     if (node === cursor) cursor = cursor.nextElementSibling;
     else grid.insertBefore(node, cursor);
-  }
-  while (cursor) {
-    const next = cursor.nextElementSibling;
-    cursor.remove();
-    cursor = next;
   }
   if ($('lightbox').open) showLb();
 }
